@@ -1,0 +1,52 @@
+name: Build Windows App
+
+on:
+  push:
+    branches: [ main, develop ]
+  pull_request:
+    branches: [ main ]
+
+jobs:
+  build:
+    runs-on: windows-latest
+
+    steps:
+    - name: Checkout code
+      uses: actions/checkout@v3
+
+    - name: Set up Python
+      uses: actions/setup-python@v4
+      with:
+        python-version: '3.11'
+
+    - name: Install dependencies
+      run: |
+        python -m pip install --upgrade pip
+        pip install -r requirements.txt
+
+    - name: Lint with flake8
+      run: |
+        pip install flake8
+        flake8 src/ --count --select=E9,F63,F7,F82 --show-source --statistics
+        flake8 src/ --count --exit-zero --max-complexity=10 --max-line-length=127 --statistics
+      continue-on-error: true
+
+    - name: Test imports
+      run: |
+        python -c "import tensorflow; print('TensorFlow:', tensorflow.__version__)"
+        python -c "import flet; print('Flet:', flet.__version__)"
+        python -c "from src.models.breed_classifier import BreedClassifier; print('Model imports OK')"
+        python -c "from src.utils.image_processor import ImageProcessor; print('Utils imports OK')"
+
+    - name: Build executable
+      run: |
+        python build_windows.py
+      continue-on-error: true
+
+    - name: Upload artifact
+      uses: actions/upload-artifact@v3
+      if: success()
+      with:
+        name: windows-executable
+        path: dist/AIAnimalBreedClassifier/
+        retention-days: 7
